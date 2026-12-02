@@ -154,6 +154,7 @@ export async function POST(req: Request) {
       estado: p.estado,
       items: p.items,
       total: p.total,
+      costo_envio: p.costo_envio,
     }))
   );
 

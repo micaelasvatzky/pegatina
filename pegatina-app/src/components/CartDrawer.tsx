@@ -127,7 +127,7 @@ export default function CartDrawer() {
         {items.length > 0 && (
           <div className="border-t border-line px-6 py-5">
             <div className="mb-4 flex items-center justify-between">
-              <span className="text-lg text-ink">Total</span>
+              <span className="text-lg text-ink">Subtotal</span>
               <span className="text-2xl font-bold text-ink">
                 ${total.toLocaleString("es-AR")} ARS
               </span>

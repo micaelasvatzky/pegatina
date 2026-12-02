@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { getSession } from "@/lib/auth";
-import { getPedidoDelComprador } from "@/lib/data";
+import { getSession, getUsuarioById } from "@/lib/auth";
+import { getPedidoSeguimiento } from "@/lib/data";
 import {
   ESTADO_LABEL,
   ESTADO_STYLE,
@@ -16,9 +16,9 @@ interface RouteCtx {
 }
 
 /**
- * Seguimiento del pedido del comprador.
+ * Seguimiento compartido del pedido.
  * Timeline del estado de envío + detalle de items, total y dirección.
- * Solo visible para el dueño del pedido (verifica usuario_id).
+ * Visible para el comprador y el ilustrador de la venta.
  */
 export const dynamic = "force-dynamic";
 
@@ -32,8 +32,8 @@ const FLUJO: PedidoEstado[] = [
 const FLUJO_DESC: Record<PedidoEstado, string> = {
   pending: "Esperando confirmación del artista",
   in_progress: "El artista lo está preparando",
-  shipped: "Salió para tu casa",
-  delivered: "Llegó, ¡a disfrutar!",
+  shipped: "El pedido está en camino",
+  delivered: "El pedido llegó a destino",
 };
 
 function Timeline({ estado }: { estado: PedidoEstado }) {
@@ -96,7 +96,15 @@ export default async function SeguimientoPage({ params, searchParams }: RouteCtx
   const session = await getSession();
   if (!session) redirect(`/login?redirect=/pedidos/${id}`);
 
-  const pedido = await getPedidoDelComprador(id, session.sub);
+  const esIlustrador = session.rol === "ilustrador";
+  const ilustrador = esIlustrador ? (await getUsuarioById(session.sub))?.usuario : null;
+  const acceso = ilustrador
+    ? { ilustrador }
+    : session.rol === "comprador"
+      ? { compradorId: session.sub }
+      : null;
+  if (!acceso) notFound();
+  const pedido = await getPedidoSeguimiento(id, acceso);
   if (!pedido) notFound();
 
   const fecha = pedido.fecha
@@ -130,14 +138,14 @@ export default async function SeguimientoPage({ params, searchParams }: RouteCtx
       <div className="mx-auto max-w-3xl px-4 pb-20 pt-10 md:px-6">
 
       {/* Banner posterior al checkout: oculto cuando el pago ya está aprobado. */}
-      {comprado === "1" && pedido.pago?.estado !== "aprobado" && (
+      {!esIlustrador && comprado === "1" && pedido.pago?.estado !== "aprobado" && (
         <p className="mb-8 flex items-center gap-3 rounded-2xl bg-green-100 px-5 py-4 text-sm font-semibold text-green-800">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
             <circle cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="1.8" />
             <path d="M8 12.5L10.8 15.2L16 9" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           {pedido.pago?.proveedor === "mercadopago"
-            ? "¡Compra confirmada! Te redirigimos a Mercado Pago para pagar. Cuando el pago se acredite, el artista arranca con tu pedido."
+            ? "Recibimos tu pedido. Cuando Mercado Pago confirme el pago, el artista empieza a prepararlo."
             : "¡Compra confirmada! El artista ya recibió tu pedido y te va a pasar sus datos de transferencia. Seguí el avance acá."}
         </p>
       )}
@@ -175,10 +183,10 @@ export default async function SeguimientoPage({ params, searchParams }: RouteCtx
                 strokeWidth="1.6"
               />
             </svg>
-            Tu pedido viaja
+            Seguimiento del envío
           </h2>
           <p className="mb-3 text-sm text-muted">
-            El artista compartió el seguimiento de tu envío:
+            Datos compartidos por el artista.
           </p>
           <ul className="flex flex-col gap-2 text-sm">
             {pedido.seguimiento.numero && (
@@ -230,6 +238,18 @@ export default async function SeguimientoPage({ params, searchParams }: RouteCtx
               </li>
             ))}
           </ul>
+          {pedido.costo_envio > 0 && (
+            <div className="mt-4 space-y-2 border-t border-line pt-3 text-sm text-ink">
+              <div className="flex justify-between">
+                <span>Subtotal de stickers</span>
+                <span>${(pedido.total - pedido.costo_envio).toLocaleString("es-AR")}</span>
+              </div>
+              <div className="flex justify-between">
+                <span>Envío</span>
+                <span>${pedido.costo_envio.toLocaleString("es-AR")}</span>
+              </div>
+            </div>
+          )}
           <div className="mt-4 flex items-center justify-between border-t border-line pt-3">
             <span className="font-bold text-ink">Total</span>
             <span className="text-lg font-bold text-ink">
@@ -241,7 +261,7 @@ export default async function SeguimientoPage({ params, searchParams }: RouteCtx
               ? pedido.pago.estado === "aprobado"
                 ? `Pagado con Mercado Pago — ¡acreditado! (ID ${pedido.pago.payment_id ?? "—"})`
                 : "Pago con Mercado Pago — todavía no se acredita. Si ya pagaste, en unos minutos se confirma solo."
-              : "Pago por transferencia: el artista te pasa los datos y vos le transferís."}
+              : "Pago por transferencia al artista."}
           </p>
         </div>
 
@@ -269,10 +289,10 @@ export default async function SeguimientoPage({ params, searchParams }: RouteCtx
       </div>
 
       <Link
-        href="/perfil"
+        href={esIlustrador ? "/dashboard/pedidos" : "/perfil"}
         className="mt-8 inline-block text-sm font-semibold text-primario underline hover:text-ink"
       >
-        ← Volver a mis compras
+        {esIlustrador ? "← Volver a pedidos" : "← Volver a mis compras"}
       </Link>
       </div>
     </div>

@@ -148,6 +148,7 @@ interface PedidoDoc {
     ilustrador?: string;
   }[];
   total?: number;
+  costo_envio?: number;
   estado?: string;
   fecha?: Date | string;
   metodo_pago?: string;
@@ -242,7 +243,7 @@ export async function getVentasDelMes(handle: string): Promise<number> {
       fecha: { $gte: inicioMes },
     })
     .toArray();
-  return docs.reduce((sum, d) => sum + (d.total ?? 0), 0);
+  return docs.reduce((sum, d) => sum + (d.total ?? 0) - (d.costo_envio ?? 0), 0);
 }
 
 /** Pedidos del ilustrador que faltan enviar (pending + in_progress). */
@@ -275,6 +276,7 @@ export interface PedidoSeguimiento {
   id: string;
   items: PedidoVendedor["items"];
   total: number;
+  costo_envio: number;
   estado: ReturnType<typeof normalizarEstado>;
   fecha: string | null;
   envio: {
@@ -291,12 +293,11 @@ export interface PedidoSeguimiento {
 }
 
 /**
- * Trae UN pedido para el comprador logueado (verifica dueño).
- * Devuelve null si no existe o no le pertenece.
+ * Trae el detalle compartido para el comprador o el ilustrador del pedido.
  */
-export async function getPedidoDelComprador(
+export async function getPedidoSeguimiento(
   id: string,
-  usuarioId: string
+  acceso: { compradorId: string } | { ilustrador: string }
 ): Promise<PedidoSeguimiento | null> {
   if (!ObjectId.isValid(id)) return null;
   const db = await getDb();
@@ -304,8 +305,24 @@ export async function getPedidoDelComprador(
     .collection<PedidoDoc & { envio?: PedidoSeguimiento["envio"]; metodo_pago?: string | null }>(
       "pedidos"
     )
-    .findOne({ _id: new ObjectId(id), usuario_id: usuarioId });
+    .findOne({
+      _id: new ObjectId(id),
+      ...("compradorId" in acceso ? { usuario_id: acceso.compradorId } : {}),
+    });
   if (!doc) return null;
+
+  if ("ilustrador" in acceso) {
+    if (!doc.items?.length) return null;
+    const idsPropios = doc.items.some((item) => !item.ilustrador)
+      ? new Set((await getStickersByIlustrador(acceso.ilustrador)).map((sticker) => sticker.id))
+      : new Set<string>();
+    const todosPropios = doc.items.every((item) =>
+      item.ilustrador
+        ? item.ilustrador === acceso.ilustrador
+        : idsPropios.has(item.sticker_id ?? "")
+    );
+    if (!todosPropios) return null;
+  }
 
   return {
     id: doc._id.toString(),
@@ -315,6 +332,7 @@ export async function getPedidoDelComprador(
       precio: it.precio ?? 0,
     })),
     total: doc.total ?? 0,
+    costo_envio: doc.costo_envio ?? 0,
     estado: normalizarEstado(doc.estado),
     fecha: doc.fecha ? new Date(doc.fecha).toISOString() : null,
     envio: doc.envio ?? null,

@@ -12,6 +12,8 @@
 
 import type { PagoInfo } from "./mercadopago";
 
+export const COSTO_ENVIO = 3500;
+
 export type PedidoEstado =
   | "pending"
   | "in_progress"

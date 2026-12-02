@@ -275,7 +275,7 @@ export default async function ProductoPage({
                     </span>
                   </span>
                   <span className="text-sm font-semibold text-ink">
-                    Envío gratis en compras superiores a $2.000
+                    Costo de envío informado al finalizar la compra
                   </span>
                 </div>
                 <div className="flex items-center gap-3">

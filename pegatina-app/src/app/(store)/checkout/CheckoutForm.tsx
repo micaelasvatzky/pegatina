@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCart } from "@/context/CartContext";
 import { useAuth } from "@/context/AuthContext";
+import { COSTO_ENVIO } from "@/lib/pedidos";
 
 /**
  * Checkout: datos de envío + confirmación de compra.
@@ -204,10 +205,20 @@ export default function CheckoutForm({ mpActivo = false }: { mpActivo?: boolean 
             </li>
           ))}
         </ul>
-        <div className="mt-5 flex items-center justify-between border-t border-line pt-4">
-          <span className="text-ink">Total ({count} ítems)</span>
+        <div className="mt-5 space-y-2 border-t border-line pt-4 text-sm text-ink">
+          <div className="flex justify-between">
+            <span>Subtotal ({count} ítems)</span>
+            <span>${total.toLocaleString("es-AR")}</span>
+          </div>
+          <div className="flex justify-between">
+            <span>Envío</span>
+            <span>${COSTO_ENVIO.toLocaleString("es-AR")}</span>
+          </div>
+        </div>
+        <div className="mt-4 flex items-center justify-between">
+          <span className="font-bold text-ink">Total</span>
           <span className="text-xl font-bold text-ink">
-            ${total.toLocaleString("es-AR")} ARS
+            ${(total + COSTO_ENVIO).toLocaleString("es-AR")} ARS
           </span>
         </div>
 

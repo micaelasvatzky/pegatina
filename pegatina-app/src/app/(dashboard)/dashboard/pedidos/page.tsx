@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import Link from "next/link";
 import { getSession, getUsuarioById } from "@/lib/auth";
 import { getPedidosDelVendedor } from "@/lib/data";
 import { PAGO_LABEL, PAGO_STYLE } from "@/lib/pedidos";
@@ -46,7 +47,7 @@ export default async function PedidosPage() {
       {/* Tabla */}
       <div className="overflow-hidden rounded-2xl border-2 border-line bg-card nb-shadow">
         {/* Header tabla */}
-        <div className="hidden grid-cols-[5rem_minmax(0,1.3fr)_minmax(0,1.5fr)_minmax(0,1fr)_4rem_7rem] gap-4 bg-primario px-5 py-4 text-sm font-bold text-white 2xl:grid">
+        <div className="hidden grid-cols-[5rem_minmax(0,1.3fr)_minmax(0,1.5fr)_minmax(0,1fr)_4rem_7rem_12rem] gap-4 bg-primario px-5 py-4 text-sm font-bold text-white 2xl:grid">
           <span>Pedido</span>
           <span>Items</span>
           <span>Estado</span>
@@ -59,11 +60,11 @@ export default async function PedidosPage() {
         {pedidos.map((p) => (
           <div
             key={p.id}
-            className="grid min-w-0 grid-cols-1 gap-4 border-t border-line px-4 py-5 text-sm sm:grid-cols-2 2xl:grid-cols-[5rem_minmax(0,1.3fr)_minmax(0,1.5fr)_minmax(0,1fr)_4rem_7rem] 2xl:items-start 2xl:px-5"
+            className="grid min-w-0 grid-cols-1 gap-4 border-t border-line px-4 py-5 text-sm sm:grid-cols-2 2xl:grid-cols-[5rem_minmax(0,1.3fr)_minmax(0,1.5fr)_minmax(0,1fr)_4rem_7rem_12rem] 2xl:items-start 2xl:px-5"
           >
             {/* Pedido */}
-            <span className="font-bold text-ink/70">
-              #{p.id.slice(-6).toUpperCase()}
+            <span className="font-bold text-ink">
+              #{p.id.slice(-8).toUpperCase()}
             </span>
 
             {/* Items */}
@@ -119,14 +120,21 @@ export default async function PedidosPage() {
               {formatFecha(p.fecha)}
             </span>
 
-            {/* Total */}
-            <span className="break-words font-semibold text-ink 2xl:text-right">
-              <span className="mr-2 text-xs font-bold uppercase text-muted 2xl:hidden">Total</span>
-              {p.total.toLocaleString("es-AR", {
-                style: "currency",
-                currency: "ARS",
-              })}
-            </span>
+            <div className="flex flex-wrap items-center justify-between gap-3 sm:col-span-2 2xl:grid 2xl:grid-cols-[7rem_12rem] 2xl:gap-4">
+              <span className="break-words font-semibold text-ink 2xl:text-right">
+                <span className="mr-2 text-xs font-bold uppercase text-muted 2xl:hidden">Total</span>
+                {p.total.toLocaleString("es-AR", {
+                  style: "currency",
+                  currency: "ARS",
+                })}
+              </span>
+              <Link
+                href={`/pedidos/${p.id}`}
+                className="rounded-full border-2 border-line bg-acento px-4 py-2 text-center font-bold text-ink nb-lift hover:bg-ink hover:text-white"
+              >
+                Ver pedido completo
+              </Link>
+            </div>
           </div>
         ))}
       </div>

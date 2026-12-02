@@ -3,6 +3,7 @@ import { getSession } from "@/lib/auth";
 import { getDb } from "@/lib/mongodb";
 import { getStickerById } from "@/lib/data";
 import { mensajeDeError } from "@/lib/errors";
+import { COSTO_ENVIO } from "@/lib/pedidos";
 import {
   mpConfigurado,
   crearOrderCheckout,
@@ -51,6 +52,7 @@ interface NuevoPedido {
     notas: string;
   };
   metodo_pago: "mercadopago" | "transferencia";
+  costo_envio: number;
   total: number;
   estado: string;
   fecha: Date;
@@ -139,11 +141,18 @@ export async function POST(req: Request) {
     });
   }
 
-  const total = items.reduce((sum, it) => sum + it.precio * it.cantidad, 0);
+  if (new Set(items.map((item) => item.ilustrador)).size !== 1) {
+    return NextResponse.json(
+      { error: "Tu carrito solo puede tener stickers de un artista." },
+      { status: 400 }
+    );
+  }
+  const subtotal = items.reduce((sum, it) => sum + it.precio * it.cantidad, 0);
+  const total = subtotal + COSTO_ENVIO;
   const mpActivo = mpConfigurado();
 
   // Pago inicial: pendiente. Con MP activo, se guarda también el split 10/90.
-  const split = mpActivo ? calcularSplit(total) : null;
+  const split = mpActivo ? calcularSplit(subtotal) : null;
   const pago: PagoInfo = {
     proveedor: mpActivo ? "mercadopago" : "transferencia",
     estado: "pendiente",
@@ -152,7 +161,7 @@ export async function POST(req: Request) {
     ...(split
       ? {
           comision: split.comision,
-          neto_artista: split.neto_artista,
+          neto_artista: split.neto_artista + COSTO_ENVIO,
         }
       : {}),
   };
@@ -170,6 +179,7 @@ export async function POST(req: Request) {
       notas: typeof envioRaw.notas === "string" ? envioRaw.notas.trim() : "",
     },
     metodo_pago: mpActivo ? "mercadopago" : "transferencia",
+    costo_envio: COSTO_ENVIO,
     total,
     estado: "pending",
     fecha: new Date(),
@@ -188,11 +198,14 @@ export async function POST(req: Request) {
 
   try {
     const order = await crearOrderCheckout({
-      items: items.map((it) => ({
-        title: it.nombre,
-        quantity: it.cantidad,
-        unit_price: it.precio,
-      })),
+      items: [
+        ...items.map((it) => ({
+          title: it.nombre,
+          quantity: it.cantidad,
+          unit_price: it.precio,
+        })),
+        { title: "Envío", quantity: 1, unit_price: COSTO_ENVIO },
+      ],
       total,
       externalReference: pedidoId,
       // Modelo admin centralizado: sin token de vendedor ni marketplace_fee.

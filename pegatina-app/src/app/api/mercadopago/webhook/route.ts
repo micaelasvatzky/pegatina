@@ -1,8 +1,10 @@
-import { NextResponse } from "next/server";
+import { after, NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { MercadoPagoError } from "mercadopago";
 import { getDb } from "@/lib/mongodb";
 import { mensajeDeError } from "@/lib/errors";
+import { sendSalesEmail } from "@/lib/email";
+import type { DBUsuario } from "@/lib/types";
 import { obtenerOrder, obtenerPayment, validarFirmaWebhook } from "@/lib/mercadopago";
 
 /** Cuerpo de la notificación de MP (solo lo que miramos). */
@@ -133,14 +135,44 @@ export async function POST(req: Request) {
     };
     if (orderId) update["pago.order_id"] = orderId;
 
-    const res = await db.collection("pedidos").updateOne(
-      { _id: new ObjectId(pedidoId) },
+    const pedido = await db.collection<{ _id: ObjectId; items?: { ilustrador?: string }[] }>("pedidos").findOneAndUpdate(
+      { _id: new ObjectId(pedidoId), "pago.estado": { $ne: "aprobado" } },
       { $set: update }
     );
 
-    console.log(
-      `[webhook] Pedido ${pedidoId} marcado como pagado (${res.modifiedCount > 0 ? "ok" : "sin cambios"}).`
-    );
+    if (pedido) {
+      after(async () => {
+        try {
+          const handles = [...new Set((pedido.items ?? []).flatMap((item) =>
+            item.ilustrador ? [item.ilustrador] : []
+          ))];
+          if (!handles.length) return;
+          const ilustradores = await db.collection<DBUsuario>("usuarios")
+            .find({ rol: "ilustrador", usuario: { $in: handles } })
+            .project<Pick<DBUsuario, "email">>({ email: 1 })
+            .toArray();
+          const numeroPedido = pedido._id.toString().slice(-8).toUpperCase();
+          const avisos = await Promise.allSettled(ilustradores.map((ilustrador) =>
+            sendSalesEmail(ilustrador.email, {
+              subject: `Pegatina | Nueva venta confirmada · Pedido #${numeroPedido}`,
+              text: [
+                "¡Hola!",
+                `Mercado Pago confirmó el pago del pedido #${numeroPedido}. Ya podés empezar a preparar los stickers.`,
+                "En el detalle del pedido vas a encontrar los productos, las cantidades y los datos de envío. Cuando lo despaches, actualizá el estado en tu panel para que el comprador pueda seguirlo.",
+                "Abrí el enlace de abajo con tu sesión de ilustrador iniciada para ver el pedido completo.",
+                "Gracias por vender en Pegatina.\nEquipo de Pegatina",
+              ].join("\n\n"),
+              path: `/pedidos/${pedido._id}`,
+            })
+          ));
+          if (avisos.some((aviso) => aviso.status === "rejected")) {
+            console.warn("[correo-ventas] Falló el envío de un aviso", pedido._id.toString());
+          }
+        } catch {
+          console.warn("[correo-ventas] No se pudo preparar el aviso", pedido._id.toString());
+        }
+      });
+    }
     return NextResponse.json({ ok: true });
   } catch (err) {
     // El recurso no existe o el ID es inválido en MP (400/404) — pasa cuando

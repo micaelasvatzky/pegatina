@@ -11,6 +11,7 @@ export interface LiquidacionItemVista {
   bruto: number;
   comision_admin: number;
   neto_vendedor: number;
+  costo_envio?: number;
   pedidos: string[];
   cantidad_items: number;
 }
@@ -103,7 +104,7 @@ export default function LiquidacionesClient({
           <p className="max-w-2xl text-sm leading-relaxed text-ink/70">
             Toma todos los pedidos <strong>enviados o entregados</strong> que
             todavía no fueron liquidados, sin importar la fecha. Comisión 10%
-            admin / 90% vendedor.
+            admin / 90% vendedor sobre los stickers. El envío cobrado se transfiere al vendedor.
           </p>
         </div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
@@ -221,7 +222,7 @@ export default function LiquidacionesClient({
                   </div>
                   <div className="rounded-xl border-2 border-line bg-acento/40 p-3">
                     <p className="text-xs uppercase text-ink/60">
-                      Neto a pagar (90%)
+                      Total a transferir
                     </p>
                     <p className="mt-1 font-bold">
                       ${Math.round(l.neto_total_pagar).toLocaleString("es-AR")}{" "}
@@ -244,7 +245,7 @@ export default function LiquidacionesClient({
                           Comisión admin (10%)
                         </th>
                         <th className="px-3 py-2 text-right font-semibold">
-                          Neto a pagar (90%)
+                          Total a transferir
                         </th>
                         <th className="px-3 py-2 text-right font-semibold">
                           Items
@@ -269,8 +270,13 @@ export default function LiquidacionesClient({
                             {dinero(it.comision_admin)}
                           </td>
                           <td className="block rounded-lg bg-acento/20 px-3 py-2 font-bold xl:table-cell xl:text-right">
-                            <span className="mb-1 block text-xs font-normal text-muted xl:hidden">A transferir (90%)</span>
+                            <span className="mb-1 block text-xs font-normal text-muted xl:hidden">A transferir</span>
                             {dinero(it.neto_vendedor)}
+                            {!!it.costo_envio && (
+                              <span className="block text-xs font-normal text-muted">
+                                Incluye {dinero(it.costo_envio)} de envío
+                              </span>
+                            )}
                           </td>
                           <td className="block px-3 py-2 xl:table-cell xl:text-right">
                             <span className="mb-1 block text-xs text-muted xl:hidden">Unidades</span>

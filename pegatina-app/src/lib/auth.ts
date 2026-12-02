@@ -74,7 +74,7 @@ export async function setSessionCookie(
 
 /** Borra la cookie de sesión (logout). */
 export async function clearSessionCookie(): Promise<void> {
-  const store = (await cookies()) as any;
+  const store = await cookies();
   try {
     if (typeof store.delete === "function") {
       try {

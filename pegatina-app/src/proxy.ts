@@ -7,8 +7,8 @@ import { jwtVerify } from "jose";
  *
  * - /perfil, /checkout, /pedidos/:id* → requieren sesión
  * - /dashboard* → requiere rol "ilustrador"
- * - store público (/, /catalogo, /producto, /carrito, /login, /signup, /checkout, /pedidos, /perfil)
- *   → PROHIBIDO para ilustradores (son SOLO vendedores). Única excepción: /artista/[usuario] (su tienda pública).
+ * - Las rutas de compra quedan restringidas para ilustradores. El detalle de
+ *   /pedidos verifica si el ilustrador pertenece al pedido en el servidor.
  * - sin sesión → redirige a /login
  */
 
@@ -38,7 +38,6 @@ function esRutaStore(pathname: string) {
     pathname.startsWith("/login") ||
     pathname.startsWith("/signup") ||
     pathname.startsWith("/checkout") ||
-    pathname.startsWith("/pedidos") ||
     pathname === "/perfil"
   );
 }
@@ -48,7 +47,6 @@ export async function proxy(request: NextRequest) {
   const rol = await getSessionRole(request);
 
   // Un ilustrador SOLO vende: no puede entrar al store del comprador.
-  // La única ventana al otro lado es su tienda pública (/artista/[usuario]).
   if (rol === "ilustrador" && esRutaStore(pathname)) {
     return NextResponse.redirect(new URL("/dashboard", request.url));
   }

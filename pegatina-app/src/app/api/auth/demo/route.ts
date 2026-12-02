@@ -56,7 +56,7 @@ export async function POST() {
     // Omit<..., "_id">: Mongo genera el ObjectId, así `insertOne` no lo exige.
     const usuarios = db.collection<Omit<DBUsuario, "_id">>("usuarios");
 
-    let usuario = await usuarios.findOne({ email: DEMO_EMAIL });
+    let usuario = await usuarios.findOne({ usuario: DEMO_HANDLE, rol: "ilustrador" });
 
     if (!usuario) {
       // Primera vez: creamos la cuenta demo con password aleatoria

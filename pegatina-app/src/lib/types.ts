@@ -54,8 +54,9 @@ export interface LiquidacionItem {
   bruto: number;
   /** 10% comisión admin sobre bruto */
   comision_admin: number;
-  /** 90% neto a pagar al vendedor */
+  /** 90% de los productos más el envío cobrado */
   neto_vendedor: number;
+  costo_envio?: number;
   /** IDs de pedidos incluidos en esta liquidación para este vendedor */
   pedidos: string[];
   /** Cantidad total de items */

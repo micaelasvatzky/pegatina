@@ -36,6 +36,25 @@ export async function sendPasswordResetEmail(email: string, token: string) {
     subject: "Cambiá tu contraseña de Pegatina",
     text: `Recibimos un pedido para cambiar tu contraseña de Pegatina.\n\nAbrí este enlace: ${url.toString()}\n\nDura 30 minutos y se puede usar una sola vez. Si no lo pediste, ignorá este email: tu contraseña no cambia.`,
   };
+  await sendEmail(config, message);
+}
+
+export async function sendSalesEmail(email: string, options: {
+  subject: string;
+  text: string;
+  path: string;
+}) {
+  const config = passwordEmailConfig();
+  if (!config) throw new Error("Email no configurado");
+  const url = new URL(options.path, config.origin);
+  await sendEmail(config, {
+    to: email,
+    subject: options.subject,
+    text: `${options.text}\n\n${url.toString()}`,
+  });
+}
+
+async function sendEmail(config: EmailConfig, message: { to: string; subject: string; text: string }) {
   if (config.provider === "gmail") {
     const transport = nodemailer.createTransport({
       host: "smtp.gmail.com",
@@ -64,7 +83,7 @@ export async function sendPasswordResetEmail(email: string, token: string) {
     signal: AbortSignal.timeout(10000),
     body: JSON.stringify({
       from: config.from,
-      to: [email],
+      to: [message.to],
       subject: message.subject,
       text: message.text,
     }),

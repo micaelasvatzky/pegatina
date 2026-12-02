@@ -143,15 +143,23 @@ test('webhook: una order acreditada actualiza el pedido solo después de verific
   const id = 'ORDTST01M6E9P231Q13YPAJWDKCYPE3J', pedidoId = '6ae89a60407b320adf05bd32';
   const mp = load('src/lib/mercadopago.ts', {}, { process: { env: { MP_NOTIFICATION_SECRET: secret } } });
   let updates = 0, queries = 0;
+  const tareas = [], correos = [];
   const route = load('src/app/api/mercadopago/webhook/route.ts', {
-    'next/server': next,
+    'next/server': { ...next, after: (tarea) => tareas.push(tarea) },
     '@/lib/errors': { mensajeDeError: (e) => e.message },
-    '@/lib/mongodb': { getDb: async () => ({ collection: () => ({ updateOne: async (filter, change) => {
+    '@/lib/email': { sendSalesEmail: async (email, mensaje) => correos.push({ email, ...mensaje }) },
+    '@/lib/mongodb': { getDb: async () => ({ collection: (nombre) => nombre === 'usuarios' ? ({
+      find: () => ({ project: () => ({ toArray: async () => [
+        { email: 'cuenta@example.com', correo_ventas: 'tienda@example.com' },
+        { email: 'otro@example.com' },
+      ] }) }),
+    }) : ({ findOneAndUpdate: async (filter, change) => {
       assert.equal(filter._id.toString(), pedidoId);
+      assert.equal(filter['pago.estado'].$ne, 'aprobado');
       assert.equal(change.$set['pago.estado'], 'aprobado');
       assert.equal(change.$set['pago.order_id'], id);
       updates++;
-      return { modifiedCount: 1 };
+      return updates === 1 ? { _id: filter._id, items: [{ ilustrador: '@tienda' }, { ilustrador: '@otro' }] } : null;
     } }) }) },
     '@/lib/mercadopago': { ...mp, obtenerOrder: async () => {
       queries++;
@@ -173,6 +181,11 @@ test('webhook: una order acreditada actualiza el pedido solo después de verific
   assert.equal((await route.POST(notification(signature))).status, 200);
   assert.equal(queries, 1);
   assert.equal(updates, 1);
+  assert.equal((await route.POST(notification(signature))).status, 200);
+  assert.equal(tareas.length, 1);
+  await tareas[0]();
+  assert.equal(correos.map((correo) => correo.email).join(','), 'cuenta@example.com,otro@example.com');
+  assert.equal(correos[0].path, `/pedidos/${pedidoId}`);
 });
 
 test('email: Gmail usa TLS, su propio remitente y clave de aplicación sin espacios', async () => {

@@ -53,10 +53,9 @@ async function main() {
     const password_hash = await bcrypt.hash(password, 10);
 
     const res = await usuarios.updateOne(
-      { $or: [{ email }, { usuario }] },
+      { usuario, rol: "ilustrador" },
       {
         $set: {
-          email,
           usuario,
           nombre: "Demo Ilustrador",
           rol: "ilustrador",
@@ -64,6 +63,7 @@ async function main() {
           bio: "Tienda de prueba para el desarrollo de Pegatina",
         },
         $setOnInsert: {
+          email,
           foto: null,
           direccion: null,
           createdAt: new Date(),
@@ -78,7 +78,8 @@ async function main() {
       console.log("Usuario demo ACTUALIZADO");
     }
 
-    console.log("- email:", email);
+    const cuenta = await usuarios.findOne({ usuario, rol: "ilustrador" }, { projection: { email: 1 } });
+    console.log("- email:", cuenta?.email);
     console.log("- usuario:", usuario);
     console.log("- rol: ilustrador");
     console.log("\nYa podés loguearte por /login con esas credenciales, sin necesidad de DEMO_MODE.");

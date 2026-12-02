@@ -15,6 +15,7 @@ export interface PedidoParaLiquidar {
     ilustrador: string; // CON @
   }[];
   total: number;
+  costo_envio?: number;
 }
 
 export interface LiquidacionCalculada {
@@ -35,6 +36,7 @@ export function calcularLiquidacion(
     string,
     {
       bruto: number;
+      costo_envio: number;
       cantidad_items: number;
       pedidosSet: Set<string>;
     }
@@ -53,6 +55,7 @@ export function calcularLiquidacion(
       const key = handle;
       const entry = porVendedor.get(key) ?? {
         bruto: 0,
+        costo_envio: 0,
         cantidad_items: 0,
         pedidosSet: new Set<string>(),
       };
@@ -62,13 +65,18 @@ export function calcularLiquidacion(
       entry.pedidosSet.add(pedidoId);
       porVendedor.set(key, entry);
     }
+    const vendedor = pedido.items[0]?.ilustrador;
+    const entry = vendedor && porVendedor.get(vendedor);
+    if (entry && pedido.items.every((item) => item.ilustrador === vendedor)) {
+      entry.costo_envio += pedido.costo_envio ?? 0;
+    }
   }
 
   const items: LiquidacionItem[] = Array.from(porVendedor.entries())
     .map(([vendedor_handle, datos]) => {
       const bruto = Math.round(datos.bruto * 100) / 100;
       const comision_admin = Math.round(bruto * COMISION_ADMIN * 100) / 100;
-      const neto_vendedor = Math.round((bruto - comision_admin) * 100) / 100;
+      const neto_vendedor = Math.round((bruto - comision_admin + datos.costo_envio) * 100) / 100;
 
       return {
         vendedor_handle,
@@ -76,6 +84,7 @@ export function calcularLiquidacion(
         bruto,
         comision_admin,
         neto_vendedor,
+        costo_envio: datos.costo_envio,
         pedidos: Array.from(datos.pedidosSet).sort(),
         cantidad_items: datos.cantidad_items,
       };

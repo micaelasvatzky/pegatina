@@ -111,7 +111,7 @@ export default function CarritoPage() {
             <div className="flex flex-col gap-4 rounded-2xl border-2 border-line bg-card p-6 nb-shadow">
               <div className="flex items-center justify-between">
                 <span className="text-lg text-ink">
-                  Total ({count} ítems)
+                  Subtotal ({count} ítems)
                 </span>
                 <span className="text-2xl font-bold text-ink">
                   ${total.toLocaleString("es-AR")} ARS
