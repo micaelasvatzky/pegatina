@@ -1,4 +1,5 @@
 import { getDb } from "./mongodb";
+import { requireAdmin } from "./admin";
 import type { DBSticker, Sticker } from "./types";
 import type { PagoInfo } from "./mercadopago";
 import { ObjectId } from "mongodb";
@@ -7,6 +8,8 @@ import {
   type PedidoVendedor,
   type SeguimientoEnvio,
 } from "./pedidos";
+
+const stickerVisible = { oculto: { $ne: true } };
 
 /** Convierte un documento de MongoDB al tipo plano para React */
 function serializeSticker(doc: DBSticker): Sticker {
@@ -30,7 +33,7 @@ export async function getStickers(): Promise<Sticker[]> {
   const db = await getDb();
   const docs = await db
     .collection<DBSticker>("stickers")
-    .find()
+    .find(stickerVisible)
     .toArray();
   return docs.map(serializeSticker);
 }
@@ -42,30 +45,31 @@ export async function getStickersByCategoria(
   const db = await getDb();
   const docs = await db
     .collection<DBSticker>("stickers")
-    .find({ categoria })
+    .find({ categoria, ...stickerVisible })
     .toArray();
   return docs.map(serializeSticker);
 }
 
 /** Trae stickers de un ilustrador (por su @usuario) */
 export async function getStickersByIlustrador(
-  ilustrador: string
+  ilustrador: string,
+  soloVisibles = false
 ): Promise<Sticker[]> {
   const db = await getDb();
   const docs = await db
     .collection<DBSticker>("stickers")
-    .find({ ilustrador })
+    .find({ ilustrador, ...(soloVisibles ? stickerVisible : {}) })
     .toArray();
   return docs.map(serializeSticker);
 }
 
 /** Trae un sticker por ID */
-export async function getStickerById(id: string): Promise<Sticker | null> {
+export async function getStickerById(id: string, soloVisible = false): Promise<Sticker | null> {
   const db = await getDb();
   const { ObjectId } = await import("mongodb");
   const doc = await db
     .collection<DBSticker>("stickers")
-    .findOne({ _id: new ObjectId(id) });
+    .findOne({ _id: new ObjectId(id), ...(soloVisible ? stickerVisible : {}) });
   return doc ? serializeSticker(doc) : null;
 }
 
@@ -87,6 +91,7 @@ export async function getCategoriasConConteo(): Promise<
   const rows = await db
     .collection<DBSticker>("stickers")
     .aggregate<{ _id: string; count: number }>([
+      { $match: stickerVisible },
       { $group: { _id: "$categoria", count: { $sum: 1 } } },
       { $sort: { _id: 1 } },
     ])
@@ -105,6 +110,7 @@ export async function getIlustradoresUnicos(): Promise<
   const rows = await db
     .collection<DBSticker>("stickers")
     .aggregate<{ _id: string; count: number }>([
+      { $match: stickerVisible },
       { $group: { _id: "$ilustrador", count: { $sum: 1 } } },
       { $sort: { count: -1 } },
     ])
@@ -208,15 +214,17 @@ function serializePedidoVendedor(
 
 /** Pedidos que contienen stickers del ilustrador (dashboard del vendedor). */
 export async function getPedidosDelVendedor(
-  handle: string
+  handle: string,
+  { offset = 0, limit = 50 } = {}
 ): Promise<PedidoVendedor[]> {
   const stickers = await getStickersByIlustrador(handle);
   const db = await getDb();
   const docs = await db
     .collection<PedidoDoc>("pedidos")
     .find(filtroPedidosDelVendedor(handle, stickers))
-    .sort({ fecha: -1 })
-    .limit(50)
+    .sort({ fecha: -1, _id: -1 })
+    .skip(offset)
+    .limit(limit)
     .toArray();
   const clientes = await getClientesPorIds(
     docs.map((d) => d.usuario_id ?? "").filter(Boolean)
@@ -293,12 +301,13 @@ export interface PedidoSeguimiento {
 }
 
 /**
- * Trae el detalle compartido para el comprador o el ilustrador del pedido.
+ * Trae el detalle para el comprador, el ilustrador o el administrador.
  */
 export async function getPedidoSeguimiento(
   id: string,
-  acceso: { compradorId: string } | { ilustrador: string }
+  acceso: { compradorId: string } | { ilustrador: string } | { admin: true }
 ): Promise<PedidoSeguimiento | null> {
+  if ("admin" in acceso) await requireAdmin();
   if (!ObjectId.isValid(id)) return null;
   const db = await getDb();
   const doc = await db

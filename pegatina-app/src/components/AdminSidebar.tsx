@@ -31,6 +31,8 @@ const IconSalir = (
 const links = [
   { href: "/admin", label: "Panel", icon: IconPanel },
   { href: "/admin/liquidaciones", label: "Liquidaciones", icon: IconBalance },
+  { href: "/admin/ventas", label: "Ventas", icon: <span className="icon">receipt_long</span> },
+  { href: "/admin/publicaciones", label: "Publicaciones", icon: <span className="icon">collections</span> },
 ];
 
 /**
@@ -52,12 +54,13 @@ export default function AdminSidebar() {
 
   return (
     <aside className="flex w-full shrink-0 items-center justify-between gap-1 border-b-2 border-line bg-card p-2 md:w-72 md:flex-col md:items-stretch md:justify-start md:border-b-0 md:border-r-2 md:p-0">
-      <nav className="flex items-center gap-1 md:flex-1 md:flex-col md:items-stretch md:p-2">
+      <nav aria-label="Administración" className="flex min-w-0 flex-wrap items-center gap-1 md:flex-1 md:flex-col md:items-stretch md:p-2">
         {links.map((link) => (
           <Link
             key={link.href}
             href={link.href}
             title={link.label}
+            aria-current={isActive(link.href) ? "page" : undefined}
             className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors md:gap-3 md:px-4 md:py-3 md:text-sm ${
               isActive(link.href)
                 ? "bg-primario/15 text-primario"

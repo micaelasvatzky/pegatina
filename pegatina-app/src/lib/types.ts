@@ -112,6 +112,7 @@ export interface Pedido {
 
 /** Documento tal como viene de MongoDB */
 export interface DBSticker {
+  oculto?: boolean;
   _id: ObjectId;
   nombre: string;
   precio: number;

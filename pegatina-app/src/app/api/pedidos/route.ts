@@ -124,7 +124,7 @@ export async function POST(req: Request) {
         { status: 400 }
       );
     }
-    const sticker = await getStickerById(stickerId);
+    const sticker = await getStickerById(stickerId, true);
     if (!sticker) {
       return NextResponse.json(
         { error: "Uno de los stickers ya no existe." },

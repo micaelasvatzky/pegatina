@@ -34,13 +34,13 @@ export default async function ArtistaPage({
   const handleSinAt = handle.startsWith("@") ? handle.slice(1) : handle;
 
   const [stickers, artista, ventas, ilustradores] = await Promise.all([
-    getStickersByIlustrador(handle),
+    getStickersByIlustrador(handle, true),
     getUsuarioPorHandle(handle),
     getVentasPorStickerId(),
     getIlustradoresUnicos(),
   ]);
 
-  if (stickers.length === 0) notFound();
+  if (!artista && stickers.length === 0) notFound();
 
   const nombre = artista?.nombre ?? handleSinAt;
   const bio = artista?.bio ?? null;
@@ -223,7 +223,7 @@ export default async function ArtistaPage({
               search_off
             </span>
             <p className="text-lg font-semibold text-ink-soft">
-              No hay stickers de esa categoría por ahora.
+              {categoria ? "No hay stickers de esa categoría por ahora." : "No hay stickers publicados por ahora."}
             </p>
             <Link
               href={`/artista/${encodeURIComponent(handleSinAt)}`}

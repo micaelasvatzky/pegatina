@@ -1,12 +1,10 @@
 import Link from "next/link";
-import { getSession } from "@/lib/auth";
-import { redirect } from "next/navigation";
+import { requireAdmin } from "@/lib/admin";
 import { getDb } from "@/lib/mongodb";
 import type { DBLiquidacion } from "@/lib/types";
 
 export default async function AdminHome() {
-  const session = await getSession();
-  if (!session || session.rol !== "admin") redirect("/");
+  await requireAdmin();
 
   const db = await getDb();
   const pendientes = await db
@@ -72,6 +70,12 @@ export default async function AdminHome() {
       </div>
 
       <div className="flex flex-wrap gap-3">
+        <Link href="/admin/ventas" className="rounded-full border-2 border-line bg-card px-5 py-2 text-sm font-semibold nb-shadow-sm hover:bg-wash">
+          Ver ventas por ilustrador
+        </Link>
+        <Link href="/admin/publicaciones" className="rounded-full border-2 border-line bg-card px-5 py-2 text-sm font-semibold nb-shadow-sm hover:bg-wash">
+          Moderar publicaciones
+        </Link>
         <Link
           href="/admin/liquidaciones"
           className="inline-flex items-center gap-2 rounded-full border-2 border-line bg-primario px-5 py-2 text-sm font-semibold text-ink transition-transform hover:-translate-y-0.5 hover:bg-ink hover:text-card nb-shadow-sm"

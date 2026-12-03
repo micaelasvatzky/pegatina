@@ -1,4 +1,5 @@
 import { getDb } from "@/lib/mongodb";
+import { requireAdmin } from "@/lib/admin";
 import type { DBLiquidacion } from "@/lib/types";
 import LiquidacionesClient, { type LiquidacionVista } from "./LiquidacionesClient";
 
@@ -35,6 +36,7 @@ async function getLiquidaciones(): Promise<LiquidacionVista[]> {
 }
 
 export default async function LiquidacionesAdminPage() {
+  await requireAdmin();
   const liquidaciones = await getLiquidaciones();
   return <LiquidacionesClient liquidaciones={liquidaciones} />;
 }

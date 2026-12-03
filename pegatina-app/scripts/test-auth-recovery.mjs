@@ -141,6 +141,7 @@ test('webhook: firma del ID original y en minúsculas; rechaza otra clave y firm
 test('webhook: una order acreditada actualiza el pedido solo después de verificar firma y consultar MP', async () => {
   const secret = 'clave-solo-para-pruebas';
   const id = 'ORDTST01M6E9P231Q13YPAJWDKCYPE3J', pedidoId = '6ae89a60407b320adf05bd32';
+  const compradorId = '6ae89a60407b320adf05bd33';
   const mp = load('src/lib/mercadopago.ts', {}, { process: { env: { MP_NOTIFICATION_SECRET: secret } } });
   let updates = 0, queries = 0;
   const tareas = [], correos = [];
@@ -149,6 +150,11 @@ test('webhook: una order acreditada actualiza el pedido solo después de verific
     '@/lib/errors': { mensajeDeError: (e) => e.message },
     '@/lib/email': { sendSalesEmail: async (email, mensaje) => correos.push({ email, ...mensaje }) },
     '@/lib/mongodb': { getDb: async () => ({ collection: (nombre) => nombre === 'usuarios' ? ({
+      findOne: async (filter) => {
+        assert.equal(filter._id.toString(), compradorId);
+        assert.equal(filter.rol, 'comprador');
+        return { email: 'comprador@example.com' };
+      },
       find: () => ({ project: () => ({ toArray: async () => [
         { email: 'cuenta@example.com', correo_ventas: 'tienda@example.com' },
         { email: 'otro@example.com' },
@@ -159,7 +165,7 @@ test('webhook: una order acreditada actualiza el pedido solo después de verific
       assert.equal(change.$set['pago.estado'], 'aprobado');
       assert.equal(change.$set['pago.order_id'], id);
       updates++;
-      return updates === 1 ? { _id: filter._id, items: [{ ilustrador: '@tienda' }, { ilustrador: '@otro' }] } : null;
+      return updates === 1 ? { _id: filter._id, usuario_id: compradorId, items: [{ ilustrador: '@tienda' }, { ilustrador: '@otro' }] } : null;
     } }) }) },
     '@/lib/mercadopago': { ...mp, obtenerOrder: async () => {
       queries++;
@@ -182,10 +188,12 @@ test('webhook: una order acreditada actualiza el pedido solo después de verific
   assert.equal(queries, 1);
   assert.equal(updates, 1);
   assert.equal((await route.POST(notification(signature))).status, 200);
-  assert.equal(tareas.length, 1);
-  await tareas[0]();
-  assert.equal(correos.map((correo) => correo.email).join(','), 'cuenta@example.com,otro@example.com');
-  assert.equal(correos[0].path, `/pedidos/${pedidoId}`);
+  await Promise.all(tareas.map((tarea) => tarea()));
+  assert.deepEqual(correos.map((correo) => correo.email).sort(), [
+    'comprador@example.com', 'cuenta@example.com', 'otro@example.com',
+  ]);
+  for (const correo of correos) assert.equal(correo.path, `/pedidos/${pedidoId}`);
+  assert.match(correos.find((correo) => correo.email === 'comprador@example.com').subject, /Recibimos tu pago/);
 });
 
 test('email: Gmail usa TLS, su propio remitente y clave de aplicación sin espacios', async () => {

@@ -28,7 +28,7 @@ export default async function ProductoPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const sticker = await getStickerById(id);
+  const sticker = await getStickerById(id, true);
 
   if (!sticker) notFound();
 
