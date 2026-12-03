@@ -10,19 +10,24 @@ import type { DBUsuario, Role } from "@/lib/types";
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const nombre = (body.nombre ?? "").toString().trim();
+    const nombreIngresado = typeof body.nombre === "string" ? body.nombre.trim() : "";
+    const apellido = typeof body.apellido === "string" ? body.apellido.trim() : "";
     const email = (body.email ?? "").toString().trim().toLowerCase();
     const password = (body.password ?? "").toString();
     const rol: Role = body.rol === "ilustrador" ? "ilustrador" : "comprador";
     const usuario = (body.usuario ?? "").toString().trim();
 
     // ---- Validaciones ----
-    if (!nombre || nombre.length < 2) {
+    if (!nombreIngresado || (rol === "ilustrador" && nombreIngresado.length < 2)) {
       return NextResponse.json(
         { error: "Ingresá tu nombre." },
         { status: 400 }
       );
     }
+    if (rol === "comprador" && !apellido) {
+      return NextResponse.json({ error: "Ingresá tu apellido." }, { status: 400 });
+    }
+    const nombre = rol === "comprador" ? `${nombreIngresado} ${apellido}` : nombreIngresado;
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json(
         { error: "El email no es válido." },

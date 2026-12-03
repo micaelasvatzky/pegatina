@@ -20,6 +20,7 @@ export default function SignupCompradorForm() {
   const { signup } = useAuth();
 
   const [nombre, setNombre] = useState("");
+  const [apellido, setApellido] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -30,7 +31,7 @@ export default function SignupCompradorForm() {
     setError(null);
     setSubmitting(true);
 
-    const result = await signup({ nombre, email, password, rol: "comprador" });
+    const result = await signup({ nombre, apellido, email, password, rol: "comprador" });
 
     if (result.error) {
       setError(result.error);
@@ -58,14 +59,30 @@ export default function SignupCompradorForm() {
 
         <form className="flex flex-col gap-4" onSubmit={handleSubmit}>
           <div>
-            <label className="mb-2 block text-[17px] capitalize text-ink">
-              Nombre completo
+            <label htmlFor="comprador-nombre" className="mb-2 block text-[17px] capitalize text-ink">
+              Nombre
             </label>
             <input
               type="text"
+              id="comprador-nombre"
+              autoComplete="given-name"
               required
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
+              className="w-full rounded-full border border-line bg-white px-5 py-3 focus:border-primario focus:outline-none"
+            />
+          </div>
+          <div>
+            <label htmlFor="comprador-apellido" className="mb-2 block text-[17px] capitalize text-ink">
+              Apellido
+            </label>
+            <input
+              type="text"
+              id="comprador-apellido"
+              autoComplete="family-name"
+              required
+              value={apellido}
+              onChange={(e) => setApellido(e.target.value)}
               className="w-full rounded-full border border-line bg-white px-5 py-3 focus:border-primario focus:outline-none"
             />
           </div>

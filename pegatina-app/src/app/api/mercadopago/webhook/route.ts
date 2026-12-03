@@ -135,12 +135,47 @@ export async function POST(req: Request) {
     };
     if (orderId) update["pago.order_id"] = orderId;
 
-    const pedido = await db.collection<{ _id: ObjectId; items?: { ilustrador?: string }[] }>("pedidos").findOneAndUpdate(
+    const pedido = await db.collection<{
+      _id: ObjectId;
+      usuario_id?: string;
+      items?: { ilustrador?: string }[];
+    }>("pedidos").findOneAndUpdate(
       { _id: new ObjectId(pedidoId), "pago.estado": { $ne: "aprobado" } },
       { $set: update }
     );
 
     if (pedido) {
+      const numeroPedido = pedido._id.toString().slice(-8).toUpperCase();
+      const path = `/pedidos/${pedido._id}`;
+
+      after(async () => {
+        try {
+          if (!pedido.usuario_id || !ObjectId.isValid(pedido.usuario_id)) {
+            console.warn("[correo-compras] Pedido sin comprador válido", pedido._id.toString());
+            return;
+          }
+          const comprador = await db.collection<DBUsuario>("usuarios").findOne(
+            { _id: new ObjectId(pedido.usuario_id), rol: "comprador" },
+            { projection: { email: 1 } }
+          );
+          if (!comprador?.email) {
+            console.warn("[correo-compras] Pedido sin correo del comprador", pedido._id.toString());
+            return;
+          }
+          await sendSalesEmail(comprador.email, {
+            subject: `Pegatina | Recibimos tu pago · Pedido #${numeroPedido}`,
+            text: [
+              "¡Hola!",
+              `Recibimos el pago de tu pedido #${numeroPedido}. Pronto se empezará a preparar para el envío.`,
+              "Podés ver cómo avanza tu pedido en este enlace de seguimiento:",
+            ].join("\n\n"),
+            path,
+          });
+        } catch {
+          console.warn("[correo-compras] Falló el aviso de pago recibido", pedido._id.toString());
+        }
+      });
+
       after(async () => {
         try {
           const handles = [...new Set((pedido.items ?? []).flatMap((item) =>
@@ -151,7 +186,6 @@ export async function POST(req: Request) {
             .find({ rol: "ilustrador", usuario: { $in: handles } })
             .project<Pick<DBUsuario, "email">>({ email: 1 })
             .toArray();
-          const numeroPedido = pedido._id.toString().slice(-8).toUpperCase();
           const avisos = await Promise.allSettled(ilustradores.map((ilustrador) =>
             sendSalesEmail(ilustrador.email, {
               subject: `Pegatina | Nueva venta confirmada · Pedido #${numeroPedido}`,
@@ -162,7 +196,7 @@ export async function POST(req: Request) {
                 "Abrí el enlace de abajo con tu sesión de ilustrador iniciada para ver el pedido completo.",
                 "Gracias por vender en Pegatina.\nEquipo de Pegatina",
               ].join("\n\n"),
-              path: `/pedidos/${pedido._id}`,
+              path,
             })
           ));
           if (avisos.some((aviso) => aviso.status === "rejected")) {

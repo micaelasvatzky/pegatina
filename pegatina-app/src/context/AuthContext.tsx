@@ -23,6 +23,7 @@ interface AuthContextValue {
   demoLogin: () => Promise<{ error?: string } & { usuario?: Usuario | null }>;
   signup: (data: {
     nombre: string;
+    apellido?: string;
     email: string;
     password: string;
     rol: Role;
@@ -111,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signup = useCallback(
     async (data: {
       nombre: string;
+      apellido?: string;
       email: string;
       password: string;
       rol: Role;
