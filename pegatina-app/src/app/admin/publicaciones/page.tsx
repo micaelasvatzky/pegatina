@@ -8,7 +8,7 @@ export default async function PublicacionesAdminPage() {
   await requireAdmin();
   const db = await getDb();
   const stickers = await db.collection<DBSticker>("stickers")
-    .find({}, { projection: { nombre: 1, ilustrador: 1, oculto: 1 } })
+    .find({}, { projection: { nombre: 1, ilustrador: 1, foto: 1, fotos: 1, oculto: 1 } })
     .sort({ ilustrador: 1, nombre: 1 })
     .toArray();
 
@@ -19,20 +19,35 @@ export default async function PublicacionesAdminPage() {
         <p className="mt-2 text-ink/70">Ocultá stickers de la tienda pública o volvé a mostrarlos.</p>
       </header>
       {stickers.length === 0 && <p>Todavía no hay publicaciones.</p>}
-      <ul className="space-y-3">
+      <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {stickers.map((sticker) => {
+          const id = sticker._id.toString();
+          const foto = sticker.foto || sticker.fotos?.[0];
           const oculto = sticker.oculto === true;
           return (
-            <li key={sticker._id.toString()} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border-2 border-line bg-card p-4 nb-shadow-sm">
+            <li key={id} className="flex min-w-0 flex-col gap-3 rounded-2xl border-2 border-line bg-card p-4 nb-shadow-sm">
+              <div className="relative grid aspect-square place-items-center rounded-xl bg-paper">
+                {foto ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={foto}
+                    alt={sticker.nombre}
+                    loading="lazy"
+                    className="absolute h-full w-full rounded-xl object-contain p-2"
+                  />
+                ) : (
+                  <span className="text-sm text-muted">Sin imagen</span>
+                )}
+              </div>
               <div className="min-w-0 break-words">
-                <p className="font-semibold">{sticker.nombre}</p>
+                <h2 className="font-display font-extrabold">{sticker.nombre}</h2>
                 <p className="text-sm text-ink/70">{sticker.ilustrador}</p>
               </div>
-              <div className="flex flex-wrap items-center gap-3 text-sm">
+              <div className="mt-auto flex flex-wrap items-center justify-between gap-2 text-sm">
                 <span className={`rounded-full px-3 py-1 font-medium ${oculto ? "bg-wash" : "bg-mint"}`}>
                   {oculto ? "Oculta" : "Visible"}
                 </span>
-                <form action={cambiarVisibilidad.bind(null, sticker._id.toString(), !oculto)}>
+                <form action={cambiarVisibilidad.bind(null, id, !oculto)}>
                   <VisibilidadButton oculto={oculto} nombre={sticker.nombre} />
                 </form>
               </div>

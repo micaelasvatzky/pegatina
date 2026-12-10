@@ -231,13 +231,13 @@ export default function SeguimientoPedido({ pedido, titulo = "Tu pedido", volver
               ${pedido.total.toLocaleString("es-AR")} ARS
             </span>
           </div>
-          <p className="mt-3 rounded-xl bg-primario/10 px-4 py-3 text-xs text-muted">
-            {pedido.pago?.proveedor === "mercadopago"
-              ? pedido.pago.estado === "aprobado"
-                ? `Pagado con Mercado Pago — ¡acreditado! (ID ${pedido.pago.payment_id ?? "—"})`
-                : "Pago con Mercado Pago — todavía no se acredita. Si ya pagaste, en unos minutos se confirma solo."
-              : "Pago por transferencia al artista."}
-          </p>
+          {!(pedido.pago?.proveedor === "mercadopago" && pedido.pago.estado === "aprobado") && (
+            <p className="mt-3 rounded-xl bg-primario/10 px-4 py-3 text-xs text-muted">
+              {pedido.pago?.proveedor === "mercadopago"
+                ? "Pago con Mercado Pago — todavía no se acredita. Si ya pagaste, en unos minutos se confirma solo."
+                : "Pago por transferencia al artista."}
+            </p>
+          )}
         </div>
 
         {/* Envío */}
